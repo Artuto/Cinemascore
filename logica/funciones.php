@@ -1,0 +1,65 @@
+<?php
+
+function generar_csrf_token() {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+
+    $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
+    return $_SESSION['_csrf_token'];
+}
+
+function validar_csrf_token($token) {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+
+    if (isset($_SESSION['_csrf_token']) && hash_equals($_SESSION['_csrf_token'], $token)) {
+        unset($_SESSION['_csrf_token']);
+        return true;
+    }
+
+    return false;
+}
+
+function estrellas($calif) {
+    $estrellas = '';
+    for ($i = 1; $i <= 5; $i++) {
+        if ($calif >= $i) {
+            $estrellas .= '★';
+        } elseif ($calif >= $i - 0.5) {
+            $estrellas .= '☆';
+        } else {
+            $estrellas .= '☆';
+        }
+    }
+    return $estrellas;
+}
+
+function director_titulo($staff) {
+    foreach ($staff as $miembro) {
+        if ($miembro['rol'] === 'Director') {
+            return htmlspecialchars($miembro['nombre']);
+        }
+    }
+
+    return 'Desconocido';
+}
+
+function actores_principales($staff) {
+    $actores = [];
+    $cont = 0;
+
+    foreach ($staff as $miembro) {
+        if ($miembro['rol'] === 'Actor') {
+            $actores[] = htmlspecialchars($miembro['nombre']);
+            $cont++;
+
+            if ($cont >= 3) {
+                break;
+            }
+        }
+    }
+
+    return implode(', ', $actores);
+}
