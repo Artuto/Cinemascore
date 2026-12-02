@@ -65,9 +65,9 @@ $watchlist = $stmt->fetchAll();
                     </div>
                 </div>
                 <?php if ($esMiPerfil): ?>
-                <button class="bg-gray-700 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded-lg">
-                    <i class="fa-solid fa-gear"></i> Modificar Cuenta
-                </button>
+                <a href="editar_perfil.php" class="ml-auto rounded-lg bg-gray-700 px-4 py-2 font-medium text-white transition hover:bg-gray-600">
+                    <i class="fa-solid fa-gear"></i> Editar Perfil
+                </a>
                 <?php endif; ?>
             </div>
             <h2 class="text-xl font-bold mb-4">Mi Watchlist</h2>
