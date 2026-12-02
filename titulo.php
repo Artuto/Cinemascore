@@ -27,12 +27,19 @@ $stmt->execute([':titulo_id' => $tituloId]);
 $generos = $stmt->fetchAll();
 
 $stmt = $pdo->prepare("SELECT R.*, U.nombre_usuario,
-    (SELECT COUNT(*) FROM Review_Likes WHERE review_id = R.review_id) AS cant_likes
+    (SELECT COUNT(*) FROM Review_Likes WHERE review_id = R.review_id) AS cant_likes,
+    EXISTS (
+        SELECT 1 FROM Review_Likes
+        WHERE review_id = R.review_id AND usuario_id = :usuario_like_id
+    ) AS usuario_dio_like
     FROM Review R
     INNER JOIN usuario U ON U.usuario_id = R.usuario_id
     WHERE R.titulo_id = :titulo_id
     ORDER BY cant_likes DESC");
-$stmt->execute([':titulo_id' => $tituloId]);
+$stmt->execute([
+    ':titulo_id' => $tituloId,
+    ':usuario_like_id' => $_SESSION['usuario_id'] ?? 0,
+]);
 $reviews = $stmt->fetchAll();
 
 $reviewPropia = false;
@@ -82,6 +89,13 @@ $csrf_token = generar_csrf_token_interno();
 <body class="min-h-screen flex flex-col">
     <?php include 'partes/navegacion.php' ?>
     <main class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <?php if (isset($_SESSION['error'])): ?>
+            <p role="alert" class="mb-6 flex items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+                <i class="fa-solid fa-circle-exclamation mt-0.5"></i>
+                <span><?= htmlspecialchars($_SESSION['error'], ENT_QUOTES, 'UTF-8') ?></span>
+            </p>
+            <?php unset($_SESSION['error']); ?>
+        <?php endif; ?>
         <?php if (isset($_SESSION['exito'])): ?>
             <p role="status" class="mb-6 flex items-start gap-3 rounded-lg border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-300">
                 <i class="fa-solid fa-circle-check mt-0.5"></i>
@@ -156,8 +170,37 @@ $csrf_token = generar_csrf_token_interno();
                                     <span class="text-xs text-gray-500">Hace <?= htmlspecialchars($review['fecha_calificacion']) ?></span>
                                 </div>
                                 <p class="italic mb-4 text-sm leading-relaxed text-gray-300"><?= htmlspecialchars($review['texto_review']) ?></p>
-                                <div class="text-sm text-gray-400"><i style="padding-right: 5px;" class="text-red-400 fa-solid fa-heart"></i> <?= htmlspecialchars($review['cant_likes']) ?></div>
+                                <?php if (isset($_SESSION['usuario_id'])): ?>
+                                <form action="logica/actualizar_like_review.php" method="POST" class="mt-4">
+                                    <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf_token, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="review_id" value="<?= (int) $review['review_id'] ?>">
+                                    <input type="hidden" name="origen" value="titulo">
+                                    <input type="hidden" name="titulo_id" value="<?= (int) $titulo['titulo_id'] ?>">
+                                    <button type="submit" aria-pressed="<?= $review['usuario_dio_like'] ? 'true' : 'false' ?>" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition <?= $review['usuario_dio_like'] ? 'bg-red-500/10 text-red-300 hover:bg-red-500/20' : 'text-gray-400 hover:bg-gray-700 hover:text-red-300' ?>">
+                                        <i class="<?= $review['usuario_dio_like'] ? 'fa-solid' : 'fa-regular' ?> fa-heart" aria-hidden="true"></i>
+                                        <?= $review['usuario_dio_like'] ? 'Te gusta' : 'Me gusta' ?>
+                                        <span><?= (int) $review['cant_likes'] ?></span>
+                                    </button>
+                                </form>
+                                <?php else: ?>
+                                <a class="mt-4 inline-flex items-center gap-2 text-sm text-gray-400 transition hover:text-red-300">
+                                    <i class="fa-regular fa-heart" aria-hidden="true"></i>
+                                    <span><?= (int) $review['cant_likes'] ?></span>
+                                </a>
+                                <?php endif; ?>
                             </article>
+                            <?php if (isset($_SESSION['usuario_id']) && (($_SESSION['rol'] ?? '') === 'ADMIN' || (int) $review['usuario_id'] === (int) $_SESSION['usuario_id'])): ?>
+                                <form action="logica/eliminar_review.php" method="POST" class="mt-2 text-right" onsubmit="return confirm('¿Eliminar esta reseña? Esta acción no se puede deshacer.');">
+                                    <input type="hidden" name="_csrf" value="<?= htmlspecialchars($csrf_token, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="review_id" value="<?= (int) $review['review_id'] ?>">
+                                    <input type="hidden" name="origen" value="titulo">
+                                    <input type="hidden" name="titulo_id" value="<?= (int) $titulo['titulo_id'] ?>">
+                                    <button type="submit" class="inline-flex items-center gap-2 rounded-lg border border-red-500/50 px-3 py-2 text-sm font-medium text-red-300 transition hover:bg-red-500/10">
+                                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                        Eliminar reseña
+                                    </button>
+                                </form>
+                            <?php endif; ?>
                             <?php endforeach; ?>
                         <?php endif; ?>
                     </div>

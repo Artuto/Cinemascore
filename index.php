@@ -67,18 +67,16 @@ $reviewsPopulares = $pdo->query("SELECT R.*, T.nombre_titulo, U.nombre_usuario,
             <h2 class="text-2xl font-bold mb-6 border-b border-gray-700 pb-2">Reseñas Populares</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <?php foreach ($reviewsPopulares as $review): ?>
-                <a href="review.php?id=<?= $review['review_id'] ?>" class="group">
-                    <article class="bg-gray-800 p-5 rounded-xl border border-gray-700">
-                        <div class="flex justify-between mb-4">
-                            <div>
-                                <h3 class="font-bold"><?= htmlspecialchars($review['nombre_usuario']); ?></h3>
-                                <p class="text-xs text-gray-400">Reseñó <?= htmlspecialchars($review['nombre_titulo']); ?></p>
-                            </div><span class="text-yellow-400"><?= estrellas($review['calificacion']); ?></span>
-                        </div>
-                        <p class="text-gray-300 text-sm italic mb-4"><?= htmlspecialchars($review['texto_review']); ?></p>
-                        <div class="text-gray-400 text-xs"><i style="padding-right: 5px;" class="text-red-400 fa-solid fa-heart"></i> <?= $review['cant_likes'] ?> Likes</div>
-                    </article>
-                </a>
+                <article class="bg-gray-800 p-5 rounded-xl border border-gray-700">
+                    <div class="flex justify-between mb-4">
+                        <div>
+                            <h3 class="font-bold"><?= htmlspecialchars($review['nombre_usuario']); ?></h3>
+                            <p class="text-xs text-gray-400">Reseñó <?= htmlspecialchars($review['nombre_titulo']); ?></p>
+                        </div><span class="text-yellow-400"><?= estrellas($review['calificacion']); ?></span>
+                    </div>
+                    <p class="text-gray-300 text-sm italic mb-4"><?= htmlspecialchars($review['texto_review']); ?></p>
+                    <div class="text-gray-400 text-xs"><i style="padding-right: 5px;" class="text-red-400 fa-solid fa-heart"></i> <?= $review['cant_likes'] ?> Likes</div>
+                </article>
                 <?php endforeach; ?>
             </div>
         </section>
