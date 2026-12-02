@@ -18,7 +18,16 @@ $generosPorTitulo = [];
 foreach ($stmt->fetchAll() as $relacion) {
     $generosPorTitulo[(int) $relacion['titulo_id']][] = (int) $relacion['genero_id'];
 }
-$csrf_token = generar_csrf_token();
+$stmt = $pdo->query('SELECT titulo_id, persona, rol FROM Titulo_Staff ORDER BY persona');
+$staffPorTitulo = [];
+foreach ($stmt->fetchAll() as $miembro) {
+    $staffPorTitulo[(int) $miembro['titulo_id']][] = [
+        'persona' => $miembro['persona'],
+        'rol' => $miembro['rol'],
+    ];
+}
+$csrf_token         = generar_csrf_token();
+$csrf_token_interno = generar_csrf_token_interno();
 ?>
 
 <!DOCTYPE html>
@@ -97,6 +106,7 @@ $csrf_token = generar_csrf_token();
                                     <?php
                                     $datos = $titulo;
                                     $datos['genero_ids'] = $generosPorTitulo[(int) $titulo['titulo_id']] ?? [];
+                                    $datos['staff'] = $staffPorTitulo[(int) $titulo['titulo_id']] ?? [];
                                     $datos['id_eliminar'] = $titulo['titulo_id'];
                                     $datosJson = json_encode($datos, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG);
                                     ?>
@@ -118,6 +128,38 @@ $csrf_token = generar_csrf_token();
             </section>
 
             <section class="rounded-2xl border border-gray-700 bg-gray-800 p-5 shadow-xl sm:p-6">
+                <div id="tmdb-modal" hidden data-tmdb-token="<?= htmlspecialchars($csrf_token_interno, ENT_QUOTES, 'UTF-8') ?>" data-tmdb-staff-only="true" class="fixed inset-0 z-[60] overflow-y-auto bg-gray-950/80 px-4 py-8" role="dialog" aria-modal="true" aria-labelledby="tmdb-titulo">
+                    <div class="mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-gray-700 bg-gray-800 shadow-2xl">
+                        <div class="flex items-start justify-between border-b border-gray-700 px-5 py-4 sm:px-6">
+                            <div>
+                                <h2 id="tmdb-titulo" class="text-xl font-bold text-white">Buscar en TMDB</h2>
+                                <p class="mt-1 text-xs text-gray-400">Solo se actualizarán los miembros del staff del título seleccionado.</p>
+                            </div>
+                            <button type="button" id="tmdb-cerrar" class="rounded-lg px-3 py-2 text-gray-400 hover:bg-gray-700 hover:text-white" aria-label="Cerrar">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        <div class="space-y-4 p-5 sm:p-6">
+                            <form id="tmdb-busqueda" class="flex flex-col gap-3 sm:flex-row">
+                                <select id="tmdb-tipo" class="rounded-lg border border-gray-600 bg-gray-900 px-3 py-3 text-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+                                    <option value="movie">Películas</option>
+                                    <option value="tv">Series</option>
+                                </select>
+                                <input id="tmdb-consulta" type="search" required maxlength="120" placeholder="Nombre de la película" class="min-w-0 flex-1 rounded-lg border border-gray-600 bg-gray-900 px-4 py-3 text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+                                <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-500">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    Buscar
+                                </button>
+                            </form>
+                            <p id="tmdb-mensaje" role="status" aria-live="polite" class="text-sm text-gray-400"></p>
+                            <div id="tmdb-resultados" class="max-h-96 space-y-2 overflow-y-auto"></div>
+                            <p class="border-t border-gray-700 pt-4 text-xs text-gray-500">
+                                Datos proporcionados por
+                                <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline">TMDB</a>.
+                            </p>
+                        </div>
+                    </div>
+                </div>
                 <form id="formulario-editar" action="../logica/editar_titulo.php" method="POST" enctype="multipart/form-data" class="space-y-5" data-validar-generos>
                     <input id="_csrf" name="_csrf" type="hidden" required value="<?= htmlspecialchars($csrf_token) ?>">
                     <input id="titulo_id" name="titulo_id" type="hidden" required>
@@ -183,6 +225,52 @@ $csrf_token = generar_csrf_token();
                         <?php endif; ?>
                     </fieldset>
 
+                    <section class="border-t border-gray-700 pt-5" data-staff-editor>
+                        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 class="text-sm font-semibold uppercase tracking-wide text-gray-300">Miembros del staff</h3>
+                                <p class="mt-1 text-xs text-gray-500">Agrega personas y su rol en el título.</p>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" id="tmdb-abrir" disabled class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50">
+                                    <i class="fa-solid fa-cloud-arrow-down"></i>
+                                    Importar staff desde TMDB
+                                </button>
+                                <button type="button" data-staff-agregar class="inline-flex items-center gap-2 rounded-lg border border-gray-600 px-3 py-2 text-sm font-medium text-gray-200 transition hover:border-blue-500 hover:bg-gray-700">
+                                    <i class="fa-solid fa-plus"></i>
+                                    Agregar miembro
+                                </button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto rounded-lg border border-gray-700">
+                            <table class="w-full min-w-[32rem] text-left text-sm">
+                                <thead class="bg-gray-900/70 text-xs uppercase tracking-wide text-gray-400">
+                                    <tr>
+                                        <th scope="col" class="px-4 py-3">Persona</th>
+                                        <th scope="col" class="px-4 py-3">Rol</th>
+                                        <th scope="col" class="px-4 py-3"><span class="sr-only">Acciones</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody data-staff-filas class="divide-y divide-gray-700"></tbody>
+                            </table>
+                        </div>
+                        <template data-staff-plantilla>
+                            <tr>
+                                <td class="px-3 py-2">
+                                    <input type="text" data-staff-campo="persona" name="staff[__indice__][persona]" placeholder="Nombre de la persona" class="block w-full rounded-md border border-gray-600 bg-gray-900 px-3 py-2 text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+                                </td>
+                                <td class="px-3 py-2">
+                                    <input type="text" data-staff-campo="rol" name="staff[__indice__][rol]" placeholder="Ej. Director, Actor" class="block w-full rounded-md border border-gray-600 bg-gray-900 px-3 py-2 text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+                                </td>
+                                <td class="px-3 py-2 text-right">
+                                    <button type="button" data-staff-quitar class="rounded-md px-2 py-2 text-red-300 transition hover:bg-red-500/10 hover:text-red-200" aria-label="Quitar miembro del staff">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        </template>
+                    </section>
+
                     <div class="border-t border-gray-700 pt-5">
                         <h3 class="mb-3 text-sm font-semibold text-gray-300">Cambiar imágenes (opcional)</h3>
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -222,8 +310,10 @@ $csrf_token = generar_csrf_token();
     <footer class="bg-gray-900 border-t border-gray-800 py-8 text-center text-gray-500 text-sm">
         <p>&copy; 2026 CinemaScore - Proyecto Fundamentos de Desarrollo Web.</p>
     </footer>
-    <script src="../assets/js/validar_generos.js"></script>
-    <script src="../assets/js/selector.js"></script>
+    <script src="../assets/js/staff_form.js?v=<?= time() ?>"></script>
+    <script src="../assets/js/validar_generos.js?v=<?= time() ?>"></script>
+    <script src="../assets/js/selector.js?v=<?= time() ?>"></script>
+    <script src="../assets/js/tmdb_import.js?v=<?= time() ?>"></script>
 </body>
 
 </html>

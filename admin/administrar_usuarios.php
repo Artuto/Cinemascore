@@ -166,7 +166,7 @@ $csrf_token = generar_csrf_token();
     <footer class="bg-gray-900 border-t border-gray-800 py-8 text-center text-gray-500 text-sm">
         <p>&copy; 2026 CinemaScore - Proyecto Fundamentos de Desarrollo Web.</p>
     </footer>
-    <script src="../assets/js/selector.js"></script>
+    <script src="../assets/js/selector.js?v=<?= time() ?>"></script>
 </body>
 
 </html>

@@ -4,6 +4,65 @@ include 'database.php';
 
 session_start();
 
+function extensionImagenValida($informacion) {
+    if ($informacion === false || !isset($informacion[2])) {
+        throw new RuntimeException('El archivo seleccionado no es una imagen válida.');
+    }
+
+    $extensiones = [
+        IMAGETYPE_JPEG => 'jpg',
+        IMAGETYPE_PNG => 'png',
+        IMAGETYPE_GIF => 'gif',
+    ];
+    if (defined('IMAGETYPE_WEBP')) {
+        $extensiones[IMAGETYPE_WEBP] = 'webp';
+    }
+
+    if (!isset($extensiones[$informacion[2]])) {
+        throw new RuntimeException('La imagen debe ser JPG, PNG, GIF o WEBP.');
+    }
+
+    return $extensiones[$informacion[2]];
+}
+
+function descargarImagenTmdb($ruta) {
+    if (!is_string($ruta) || !preg_match('#^/[A-Za-z0-9._-]+$#', $ruta)) {
+        throw new RuntimeException('TMDB no proporcionó una ruta de imagen válida.');
+    }
+    if (!function_exists('curl_init')) {
+        throw new RuntimeException('No se puede descargar imágenes de TMDB: falta habilitar cURL en PHP.');
+    }
+
+    $contenido = '';
+    $curl = curl_init('https://image.tmdb.org/t/p/original' . $ruta);
+    curl_setopt_array($curl, [
+        CURLOPT_RETURNTRANSFER => false,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 20,
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        CURLOPT_WRITEFUNCTION => static function ($curl, $fragmento) use (&$contenido) {
+            if (strlen($contenido) + strlen($fragmento) > 10 * 1024 * 1024) {
+                return 0;
+            }
+            $contenido .= $fragmento;
+            return strlen($fragmento);
+        },
+    ]);
+
+    $resultado = curl_exec($curl);
+    $estadoHttp = curl_getinfo($curl, CURLINFO_HTTP_CODE);
+    $errorCurl = curl_error($curl);
+    curl_close($curl);
+
+    if ($resultado === false || $estadoHttp < 200 || $estadoHttp >= 300) {
+        error_log('Error al descargar imagen de TMDB: ' . $errorCurl);
+        throw new RuntimeException('No se pudo descargar una imagen desde TMDB. Selecciona el archivo manualmente.');
+    }
+
+    $extension = extensionImagenValida(@getimagesizefromstring($contenido));
+    return ['contenido' => $contenido, 'extension' => $extension];
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     exit('Método no permitido.');
@@ -62,12 +121,89 @@ foreach ($generosEnviados as $generoEnviado) {
 }
 $generoIds = array_values($generoIds);
 
-foreach (['poster', 'banner'] as $tipo) {
-    if (!isset($_FILES[$tipo]) || $_FILES[$tipo]['error'] !== UPLOAD_ERR_OK) {
-        $_SESSION['error'] = 'Debes seleccionar el póster y el banner.';
+$staffEnviado = $_POST['staff'] ?? [];
+if (!is_array($staffEnviado)) {
+    $_SESSION['error'] = 'Los datos del staff no son válidos.';
+    header('Location: ../admin/alta_titulo.php');
+    exit();
+}
+
+$miembrosStaff = [];
+foreach ($staffEnviado as $miembro) {
+    if (!is_array($miembro)) {
+        $_SESSION['error'] = 'Los datos del staff no son válidos.';
         header('Location: ../admin/alta_titulo.php');
         exit();
     }
+
+    $persona = $miembro['persona'] ?? '';
+    $rol = $miembro['rol'] ?? '';
+    if (!is_string($persona) || !is_string($rol)) {
+        $_SESSION['error'] = 'Los datos del staff no son válidos.';
+        header('Location: ../admin/alta_titulo.php');
+        exit();
+    }
+
+    $persona = trim($persona);
+    $rol = trim($rol);
+    if ($persona === '' && $rol === '') {
+        continue;
+    }
+    if ($persona === '' || $rol === '') {
+        $_SESSION['error'] = 'Completa el nombre y el rol de cada miembro del staff.';
+        header('Location: ../admin/alta_titulo.php');
+        exit();
+    }
+
+    $miembrosStaff[] = ['persona' => $persona, 'rol' => $rol];
+}
+
+$imagenes = [];
+foreach (['poster' => 'tmdb_poster_path', 'banner' => 'tmdb_backdrop_path'] as $tipo => $campoTmdb) {
+    $archivo = $_FILES[$tipo] ?? null;
+    $errorArchivo = is_array($archivo) ? ($archivo['error'] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE;
+    if ($errorArchivo === UPLOAD_ERR_OK) {
+        $rutaTemporal = $archivo['tmp_name'] ?? '';
+        try {
+            $extension = extensionImagenValida(@getimagesize($rutaTemporal));
+        } catch (RuntimeException $e) {
+            $_SESSION['error'] = $e->getMessage();
+            header('Location: ../admin/alta_titulo.php');
+            exit();
+        }
+        $imagenes[$tipo] = [
+            'origen' => 'subida',
+            'ruta_temporal' => $rutaTemporal,
+            'extension' => $extension,
+        ];
+        continue;
+    }
+
+    if ($errorArchivo !== UPLOAD_ERR_NO_FILE) {
+        $_SESSION['error'] = 'No se pudo subir la imagen de ' . $tipo . '.';
+        header('Location: ../admin/alta_titulo.php');
+        exit();
+    }
+
+    $rutaTmdb = $_POST[$campoTmdb] ?? '';
+    if (!is_string($rutaTmdb) || $rutaTmdb === '') {
+        $_SESSION['error'] = 'Selecciona o importa el póster y el banner.';
+        header('Location: ../admin/alta_titulo.php');
+        exit();
+    }
+    try {
+        $imagenes[$tipo] = ['origen' => 'tmdb'] + descargarImagenTmdb($rutaTmdb);
+    } catch (RuntimeException $e) {
+        $_SESSION['error'] = $e->getMessage();
+        header('Location: ../admin/alta_titulo.php');
+        exit();
+    }
+}
+
+if ($imagenes['poster']['extension'] !== $imagenes['banner']['extension']) {
+    $_SESSION['error'] = 'El póster y el banner deben usar el mismo formato de imagen.';
+    header('Location: ../admin/alta_titulo.php');
+    exit();
 }
 
 $archivosMovidos = [];
@@ -105,22 +241,36 @@ try {
         ]);
     }
 
-    $posterDestino = '../assets/img/titulos/poster/' . $tituloId . '.' . pathinfo($_FILES['poster']['name'], PATHINFO_EXTENSION);
-    $bannerDestino = '../assets/img/titulos/banner/' . $tituloId . '.' . pathinfo($_FILES['banner']['name'], PATHINFO_EXTENSION);
-
-    if (!move_uploaded_file($_FILES['poster']['tmp_name'], $posterDestino)) {
-        throw new RuntimeException('Error al subir el póster.');
+    $stmtStaff = $pdo->prepare('INSERT INTO Titulo_Staff (titulo_id, persona, rol) VALUES (:titulo_id, :persona, :rol)');
+    foreach ($miembrosStaff as $miembro) {
+        $stmtStaff->execute([
+            ':titulo_id' => $tituloId,
+            ':persona' => $miembro['persona'],
+            ':rol' => $miembro['rol'],
+        ]);
     }
-    $archivosMovidos[] = $posterDestino;
 
-    if (!move_uploaded_file($_FILES['banner']['tmp_name'], $bannerDestino)) {
-        throw new RuntimeException('Error al subir el banner.');
+    foreach (['poster', 'banner'] as $tipo) {
+        $directorio = __DIR__ . '/../assets/img/titulos/' . $tipo;
+        $destino = $directorio . '/' . $tituloId . '.' . $imagenes[$tipo]['extension'];
+        if (!is_dir($directorio)) {
+            throw new RuntimeException('No existe el directorio para guardar la imagen de ' . $tipo . '.');
+        }
+
+        if ($imagenes[$tipo]['origen'] === 'subida') {
+            $guardado = move_uploaded_file($imagenes[$tipo]['ruta_temporal'], $destino);
+        } else {
+            $guardado = file_put_contents($destino, $imagenes[$tipo]['contenido'], LOCK_EX) !== false;
+        }
+        if (!$guardado) {
+            throw new RuntimeException('Error al guardar la imagen de ' . $tipo . '.');
+        }
+        $archivosMovidos[] = $destino;
     }
-    $archivosMovidos[] = $bannerDestino;
 
     $stmt = $pdo->prepare('UPDATE titulo SET imagen = :imagen WHERE titulo_id = :titulo_id');
     $stmt->execute([
-        ':imagen' => basename($posterDestino),
+        ':imagen' => basename($archivosMovidos[0]),
         ':titulo_id' => $tituloId,
     ]);
 

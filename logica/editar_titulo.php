@@ -64,6 +64,43 @@ foreach ($generosEnviados as $generoEnviado) {
 }
 $generoIds = array_values($generoIds);
 
+$staffEnviado = $_POST['staff'] ?? [];
+if (!is_array($staffEnviado)) {
+    $_SESSION['error'] = 'Los datos del staff no son válidos.';
+    header('Location: ../admin/editar_titulo.php');
+    exit();
+}
+
+$miembrosStaff = [];
+foreach ($staffEnviado as $miembro) {
+    if (!is_array($miembro)) {
+        $_SESSION['error'] = 'Los datos del staff no son válidos.';
+        header('Location: ../admin/editar_titulo.php');
+        exit();
+    }
+
+    $persona = $miembro['persona'] ?? '';
+    $rol = $miembro['rol'] ?? '';
+    if (!is_string($persona) || !is_string($rol)) {
+        $_SESSION['error'] = 'Los datos del staff no son válidos.';
+        header('Location: ../admin/editar_titulo.php');
+        exit();
+    }
+
+    $persona = trim($persona);
+    $rol = trim($rol);
+    if ($persona === '' && $rol === '') {
+        continue;
+    }
+    if ($persona === '' || $rol === '') {
+        $_SESSION['error'] = 'Completa el nombre y el rol de cada miembro del staff.';
+        header('Location: ../admin/editar_titulo.php');
+        exit();
+    }
+
+    $miembrosStaff[] = ['persona' => $persona, 'rol' => $rol];
+}
+
 try {
     $stmt = $pdo->prepare('SELECT imagen FROM titulo WHERE titulo_id = :titulo_id');
     $stmt->execute([':titulo_id' => $tituloId]);
@@ -157,6 +194,19 @@ try {
             ':genero_id' => $generoId,
         ]);
     }
+
+    $stmt = $pdo->prepare('DELETE FROM Titulo_Staff WHERE titulo_id = :titulo_id');
+    $stmt->execute([':titulo_id' => $tituloId]);
+
+    $stmtStaff = $pdo->prepare('INSERT INTO Titulo_Staff (titulo_id, persona, rol) VALUES (:titulo_id, :persona, :rol)');
+    foreach ($miembrosStaff as $miembro) {
+        $stmtStaff->execute([
+            ':titulo_id' => $tituloId,
+            ':persona' => $miembro['persona'],
+            ':rol' => $miembro['rol'],
+        ]);
+    }
+
     $pdo->commit();
 } catch (PDOException $e) {
     if ($pdo->inTransaction()) {

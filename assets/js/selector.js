@@ -13,6 +13,7 @@ filas.forEach(fila => {
 estadoBoton('boton-editar', false);
 estadoBoton('boton-eliminar', false);
 estadoBoton('boton-agregar', true);
+estadoBoton('tmdb-abrir', false);
 
 function seleccionarFila(fila) {
   const datos = JSON.parse(fila.dataset.datos);
@@ -22,6 +23,7 @@ function seleccionarFila(fila) {
     estadoBoton('boton-editar', false);
     estadoBoton('boton-eliminar', false);
     estadoBoton('boton-agregar', true);
+    estadoBoton('tmdb-abrir', false);
 
     aplicarDatos(datos, true);
 
@@ -36,6 +38,7 @@ function seleccionarFila(fila) {
   estadoBoton('boton-editar', true);
   estadoBoton('boton-eliminar', true);
   estadoBoton('boton-agregar', false);
+  estadoBoton('tmdb-abrir', true);
 }
 
 function estadoBoton(id, activo) {
@@ -58,6 +61,14 @@ function aplicarDatos(datos, limpiar) {
       document.querySelectorAll('input[name="genero_ids[]"]').forEach(input => {
         input.checked = idsSeleccionados.includes(input.value);
         input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      continue;
+    }
+    if (key === 'staff') {
+      document.querySelectorAll('[data-staff-editor]').forEach(editor => {
+        editor.dispatchEvent(new CustomEvent('staff:actualizar', {
+          detail: limpiar || !Array.isArray(value) ? [] : value
+        }));
       });
       continue;
     }

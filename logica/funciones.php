@@ -9,6 +9,15 @@ function generar_csrf_token() {
     return $_SESSION['_csrf_token'];
 }
 
+function generar_csrf_token_interno() {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+
+    $_SESSION['_csrf_token_interno'] = bin2hex(random_bytes(32));
+    return $_SESSION['_csrf_token_interno'];
+}
+
 function validar_csrf_token($token) {
     if (session_status() === PHP_SESSION_NONE) {
         session_start();
@@ -16,6 +25,18 @@ function validar_csrf_token($token) {
 
     if (isset($_SESSION['_csrf_token']) && hash_equals($_SESSION['_csrf_token'], $token)) {
         unset($_SESSION['_csrf_token']);
+        return true;
+    }
+
+    return false;
+}
+
+function validar_csrf_token_interno($token) {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+
+    if (isset($_SESSION['_csrf_token_interno']) && hash_equals($_SESSION['_csrf_token_interno'], $token)) {
         return true;
     }
 
@@ -39,7 +60,7 @@ function estrellas($calif) {
 function director_titulo($staff) {
     foreach ($staff as $miembro) {
         if ($miembro['rol'] === 'Director') {
-            return htmlspecialchars($miembro['nombre']);
+            return htmlspecialchars($miembro['persona'] ?? $miembro['nombre'] ?? '');
         }
     }
 
@@ -52,10 +73,10 @@ function actores_principales($staff) {
 
     foreach ($staff as $miembro) {
         if ($miembro['rol'] === 'Actor') {
-            $actores[] = htmlspecialchars($miembro['nombre']);
+            $actores[] = htmlspecialchars($miembro['persona'] ?? $miembro['nombre'] ?? '');
             $cont++;
 
-            if ($cont >= 3) {
+            if ($cont >= 15) {
                 break;
             }
         }
