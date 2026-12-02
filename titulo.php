@@ -26,9 +26,21 @@ $stmt = $pdo->prepare("SELECT nombre_genero FROM Titulo_Genero TG
 $stmt->execute([':titulo_id' => $tituloId]);
 $generos = $stmt->fetchAll();
 
-$stmt = $pdo->prepare("SELECT * FROM Review WHERE titulo_id = :titulo_id");
+$stmt = $pdo->prepare("SELECT *, (SELECT COUNT(*) FROM Review_Likes WHERE review_id = R.review_id) AS likes
+    FROM Review R WHERE titulo_id = :titulo_id ORDER BY likes DESC");
 $stmt->execute([':titulo_id' => $tituloId]);
 $reviews = $stmt->fetchAll();
+
+if (isset($_SESSION['usuario_id'])) {
+    $stmt = $pdo->prepare("SELECT 1 FROM Watchlist WHERE usuario_id = :usuario_id AND titulo_id = :titulo_id");
+    $stmt->execute([':titulo_id' => $tituloId,
+        ':usuario_id' => $_SESSION['usuario_id']]);
+    $watchlistStatus = $stmt->fetchColumn();
+} else {
+    $watchlistStatus = false;
+}
+
+$csrf_token = generar_csrf_token_interno();
 ?>
 
 <!DOCTYPE html>
@@ -70,7 +82,23 @@ $reviews = $stmt->fetchAll();
                             <div class="text-3xl font-bold"><?= $titulo['promedio_calificacion'] ?></div>
                             <div class="text-yellow-400 text-xs"><?= estrellas($titulo['promedio_calificacion']) ?></div>
                             <div class="text-xs text-gray-400 mt-1"><?= count($reviews); ?> reseñas</div>
-                        </div><button class="bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2 px-6 rounded-lg"><i class="fa-solid fa-pen"></i> Escribir Reseña</button><button class="text-gray-400 hover:text-white text-xl" title="Añadir a Watchlist"><i class="fa-solid fa-bookmark"></i></button>
+                        </div>
+                        <?php if (isset($_SESSION['usuario_id'])): ?>
+                        <a href="escribir_review.php?titulo_id=<?= $titulo['titulo_id'] ?>" class="text-white no-underline">
+                                <button class="bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2 px-6 rounded-lg">
+                                    <i class="fa-solid fa-pen"></i> Escribir Reseña
+                                </button>
+                        </a>
+                        <button id="watchlist-btn" class="text-gray-400 hover:text-white text-xl" title="Añadir a Watchlist">
+                            <i class="<?= $watchlistStatus ? 'fa-solid' : 'fa-regular' ?> fa-bookmark"></i>
+                        </button>
+                        <?php else: ?>
+                        <a href="login.php" class="text-white no-underline">
+                            <button class="bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2 px-6 rounded-lg">
+                                <i class="fa-solid fa-pen"></i> Únete para escribir reseñas
+                            </button>
+                        </a>
+                        <?php endif; ?>
                     </div>
                     <h2 class="text-lg font-bold text-gray-200 mb-2">Sinopsis</h2>
                     <p class="text-gray-400 text-sm leading-relaxed mb-6"><?= htmlspecialchars($titulo['sinopsis']) ?></p>
@@ -138,6 +166,47 @@ $reviews = $stmt->fetchAll();
         <p>&copy; 2026 CinemaScore - Proyecto Fundamentos de Desarrollo Web.</p>
     </footer>
     <script src="assets/js/tabs.js?v=<?= time() ?>"></script>
+    <script>
+        const watchlistBtn = document.getElementById('watchlist-btn');
+        if (watchlistBtn) {
+            const icon = watchlistBtn.querySelector('i');
+            watchlistBtn.addEventListener('click', () => {
+                icon.classList.remove('fa-regular', 'fa-solid', 'fa-bookmark');
+                icon.classList.add('fa-solid', 'fa-spinner');
+                watchlistBtn.disabled = true;
+                fetch('logica/actualizar_watchlist.php', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                            titulo_id: <?= $tituloId ?>,
+                            _csrf: "<?= htmlspecialchars($csrf_token) ?>"
+                        })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        if (data.in_watchlist) {
+                            icon.classList.remove('fa-regular');
+                            icon.classList.add('fa-solid');
+                        } else {
+                            icon.classList.remove('fa-solid');
+                            icon.classList.add('fa-regular');
+                        }
+                    } else {
+                        alert('Error al actualizar la watchlist.');
+                    }
+                })
+                .catch(error => console.error('Error:', error))
+                .finally(() => {
+                    watchlistBtn.disabled = false;
+                    icon.classList.add('fa-bookmark');
+                    icon.classList.remove('fa-spinner');
+                });
+            });
+        }
+    </script>
 </body>
 
 </html>
