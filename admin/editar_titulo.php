@@ -11,6 +11,13 @@ if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'ADMIN') {
 
 $stmt = $pdo->query("SELECT * FROM titulo ORDER BY nombre_titulo");
 $titulos = $stmt->fetchAll();
+$stmt = $pdo->query('SELECT genero_id, nombre_genero FROM Genero ORDER BY nombre_genero');
+$generos = $stmt->fetchAll();
+$stmt = $pdo->query('SELECT titulo_id, genero_id FROM Titulo_Genero');
+$generosPorTitulo = [];
+foreach ($stmt->fetchAll() as $relacion) {
+    $generosPorTitulo[(int) $relacion['titulo_id']][] = (int) $relacion['genero_id'];
+}
 $csrf_token = generar_csrf_token();
 ?>
 
@@ -89,6 +96,7 @@ $csrf_token = generar_csrf_token();
                                 <?php foreach ($titulos as $titulo): ?>
                                     <?php
                                     $datos = $titulo;
+                                    $datos['genero_ids'] = $generosPorTitulo[(int) $titulo['titulo_id']] ?? [];
                                     $datos['id_eliminar'] = $titulo['titulo_id'];
                                     $datosJson = json_encode($datos, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG);
                                     ?>
@@ -110,7 +118,7 @@ $csrf_token = generar_csrf_token();
             </section>
 
             <section class="rounded-2xl border border-gray-700 bg-gray-800 p-5 shadow-xl sm:p-6">
-                <form id="formulario-editar" action="../logica/editar_titulo.php" method="POST" enctype="multipart/form-data" class="space-y-5">
+                <form id="formulario-editar" action="../logica/editar_titulo.php" method="POST" enctype="multipart/form-data" class="space-y-5" data-validar-generos>
                     <input id="_csrf" name="_csrf" type="hidden" required value="<?= htmlspecialchars($csrf_token) ?>">
                     <input id="titulo_id" name="titulo_id" type="hidden" required>
 
@@ -148,6 +156,32 @@ $csrf_token = generar_csrf_token();
                             <input required type="text" id="idioma" name="idioma" class="block w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-2.5 text-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
                         </div>
                     </div>
+
+                    <fieldset class="border-t border-gray-700 pt-5">
+                        <legend class="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-300">Géneros</legend>
+                        <p class="mb-3 text-xs text-gray-500">Selecciona al menos uno.</p>
+                        <?php if (empty($generos)): ?>
+                            <p class="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-200">No hay géneros disponibles. Crea uno desde Administración antes de guardar el título.</p>
+                        <?php else: ?>
+                            <details class="group relative">
+                                <summary class="flex cursor-pointer list-none items-center justify-between rounded-lg border border-gray-600 bg-gray-900 px-4 py-3 text-sm text-gray-200 transition hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+                                    <span>Seleccionar géneros</span>
+                                    <span class="ml-auto mr-3 text-xs text-gray-400" data-generos-contador>Sin selección</span>
+                                    <i class="fa-solid fa-chevron-down text-xs transition group-open:rotate-180"></i>
+                                </summary>
+                                <div class="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-600 bg-gray-900 p-3 shadow-xl">
+                                    <div class="space-y-1">
+                                        <?php foreach ($generos as $genero): ?>
+                                            <label class="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm text-gray-300 transition hover:bg-gray-800">
+                                                <input type="checkbox" name="genero_ids[]" value="<?= (int) $genero['genero_id'] ?>" class="h-4 w-4 rounded border-gray-600 bg-gray-800 text-blue-600 focus:ring-2 focus:ring-blue-500">
+                                                <span><?= htmlspecialchars($genero['nombre_genero']) ?></span>
+                                            </label>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
+                            </details>
+                        <?php endif; ?>
+                    </fieldset>
 
                     <div class="border-t border-gray-700 pt-5">
                         <h3 class="mb-3 text-sm font-semibold text-gray-300">Cambiar imágenes (opcional)</h3>
@@ -188,6 +222,7 @@ $csrf_token = generar_csrf_token();
     <footer class="bg-gray-900 border-t border-gray-800 py-8 text-center text-gray-500 text-sm">
         <p>&copy; 2026 CinemaScore - Proyecto Fundamentos de Desarrollo Web.</p>
     </footer>
+    <script src="../assets/js/validar_generos.js"></script>
     <script src="../assets/js/selector.js"></script>
 </body>
 

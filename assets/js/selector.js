@@ -23,22 +23,12 @@ function seleccionarFila(fila) {
     estadoBoton('boton-eliminar', false);
     estadoBoton('boton-agregar', true);
 
-    for (const [key] of Object.entries(datos)) {
-      const input = document.getElementById(key);
-      if (input) {
-        input.value = '';
-      }
-    } 
+    aplicarDatos(datos, true);
 
     return;
   }
 
-  for (const [key, value] of Object.entries(datos)) {
-    const input = document.getElementById(key);
-    if (input) {
-      input.value = value;
-    }
-  }
+  aplicarDatos(datos, false);
 
   filas.forEach(elemento => elemento.classList.remove('seleccionado'));
   fila.classList.add('seleccionado');
@@ -57,6 +47,24 @@ function estadoBoton(id, activo) {
     } else {
       elemento.disabled = true;
       elemento.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+  }
+}
+
+function aplicarDatos(datos, limpiar) {
+  for (const [key, value] of Object.entries(datos)) {
+    if (key === 'genero_ids') {
+      const idsSeleccionados = limpiar || !Array.isArray(value) ? [] : value.map(String);
+      document.querySelectorAll('input[name="genero_ids[]"]').forEach(input => {
+        input.checked = idsSeleccionados.includes(input.value);
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      continue;
+    }
+
+    const input = document.getElementById(key);
+    if (input) {
+      input.value = limpiar ? '' : value;
     }
   }
 }

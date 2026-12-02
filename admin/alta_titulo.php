@@ -4,11 +4,13 @@ include '../logica/database.php';
 
 session_start();
 
-if ($_SESSION['rol'] !== 'ADMIN') {
+if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'ADMIN') {
     header('Location: ../index.php');
     exit();
 }
 
+$stmt = $pdo->query('SELECT genero_id, nombre_genero FROM Genero ORDER BY nombre_genero');
+$generos = $stmt->fetchAll();
 $csrf_token = generar_csrf_token();
 ?>
 
@@ -66,7 +68,7 @@ $csrf_token = generar_csrf_token();
                     <?php unset($_SESSION['exito']); ?>
                 <?php endif; ?>
 
-                <form action="../logica/alta_titulo.php" method="POST" enctype="multipart/form-data" class="space-y-8">
+                <form action="../logica/alta_titulo.php" method="POST" enctype="multipart/form-data" class="space-y-8" data-validar-generos>
                     <input id="_csrf" name="_csrf" type="hidden" required value="<?= htmlspecialchars($csrf_token) ?>">
 
                     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -111,6 +113,32 @@ $csrf_token = generar_csrf_token();
                         </div>
                     </div>
 
+                    <fieldset class="border-t border-gray-700 pt-6">
+                        <legend class="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-300">Géneros</legend>
+                        <p class="mb-3 text-xs text-gray-500">Selecciona al menos uno.</p>
+                        <?php if (empty($generos)): ?>
+                            <p class="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-200">No hay géneros disponibles. Crea uno desde Administración antes de dar de alta un título.</p>
+                        <?php else: ?>
+                            <details class="group relative">
+                                <summary class="flex cursor-pointer list-none items-center justify-between rounded-lg border border-gray-600 bg-gray-900 px-4 py-3 text-sm text-gray-200 transition hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+                                    <span>Seleccionar géneros</span>
+                                    <span class="ml-auto mr-3 text-xs text-gray-400" data-generos-contador>Sin selección</span>
+                                    <i class="fa-solid fa-chevron-down text-xs transition group-open:rotate-180"></i>
+                                </summary>
+                                <div class="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-600 bg-gray-900 p-3 shadow-xl">
+                                    <div class="space-y-1">
+                                        <?php foreach ($generos as $genero): ?>
+                                            <label class="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm text-gray-300 transition hover:bg-gray-800">
+                                                <input type="checkbox" name="genero_ids[]" value="<?= (int) $genero['genero_id'] ?>" class="h-4 w-4 rounded border-gray-600 bg-gray-800 text-blue-600 focus:ring-2 focus:ring-blue-500">
+                                                <span><?= htmlspecialchars($genero['nombre_genero']) ?></span>
+                                            </label>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
+                            </details>
+                        <?php endif; ?>
+                    </fieldset>
+
                     <div class="border-t border-gray-700 pt-6">
                         <h2 class="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-300">Imágenes del título</h2>
                         <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -129,7 +157,7 @@ $csrf_token = generar_csrf_token();
                     </div>
 
                     <div class="flex justify-end border-t border-gray-700 pt-6">
-                        <button type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-900/20 transition hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 focus:ring-offset-gray-800 sm:w-auto">
+                        <button type="submit" <?= empty($generos) ? 'disabled' : '' ?> class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white shadow-lg shadow-blue-900/20 transition hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
                             <i class="fa-solid fa-plus"></i>
                             Agregar título
                         </button>
@@ -142,6 +170,7 @@ $csrf_token = generar_csrf_token();
     <footer class="bg-gray-900 border-t border-gray-800 py-8 text-center text-gray-500 text-sm">
         <p>&copy; 2026 CinemaScore - Proyecto Fundamentos de Desarrollo Web.</p>
     </footer>
+    <script src="../assets/js/validar_generos.js"></script>
 </body>
 
 </html>

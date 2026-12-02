@@ -15,7 +15,7 @@ if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'ADMIN') {
 }
 
 $csrf_token = $_POST['_csrf'] ?? '';
-if ($csrf_token === '' || !validar_csrf_token($csrf_token)) {
+if (!is_string($csrf_token) || $csrf_token === '' || !validar_csrf_token($csrf_token)) {
     $_SESSION['error'] = 'Acceso inválido.';
     error_log('CSRF Inválido. Recibido: ' . $csrf_token . ' Esperado: ' . $_SESSION['_csrf_token']);
     header('Location: ../admin/editar_titulo.php');
@@ -23,22 +23,46 @@ if ($csrf_token === '' || !validar_csrf_token($csrf_token)) {
 }
 
 $tituloId = filter_input(INPUT_POST, 'titulo_id', FILTER_VALIDATE_INT);
-$campos = [
-    'nombre_titulo' => trim($_POST['nombre_titulo'] ?? ''),
-    'sinopsis' => trim($_POST['sinopsis'] ?? ''),
-    'productora' => trim($_POST['productora'] ?? ''),
-    'distribuidora' => trim($_POST['distribuidora'] ?? ''),
-    'fecha_lanzamiento' => trim($_POST['fecha_lanzamiento'] ?? ''),
-    'duracion' => trim($_POST['duracion'] ?? ''),
-    'pais' => trim($_POST['pais'] ?? ''),
-    'idioma' => trim($_POST['idioma'] ?? ''),
-];
+$campos = [];
+foreach (['nombre_titulo', 'sinopsis', 'productora', 'distribuidora', 'fecha_lanzamiento', 'duracion', 'pais', 'idioma'] as $campo) {
+    $valor = $_POST[$campo] ?? '';
+    if (!is_string($valor)) {
+        $_SESSION['error'] = 'Revisa los datos del formulario.';
+        header('Location: ../admin/editar_titulo.php');
+        exit();
+    }
+    $campos[$campo] = trim($valor);
+}
 
+$generosEnviados = $_POST['genero_ids'] ?? [];
 if (!$tituloId || in_array('', $campos, true)) {
     $_SESSION['error'] = 'Selecciona un título y completa todos los campos.';
     header('Location: ../admin/editar_titulo.php');
     exit();
 }
+
+if (!is_array($generosEnviados) || count($generosEnviados) === 0) {
+    $_SESSION['error'] = 'Selecciona al menos un género para el título.';
+    header('Location: ../admin/editar_titulo.php');
+    exit();
+}
+
+$generoIds = [];
+foreach ($generosEnviados as $generoEnviado) {
+    if (!is_string($generoEnviado) && !is_int($generoEnviado)) {
+        $_SESSION['error'] = 'La selección de géneros no es válida.';
+        header('Location: ../admin/editar_titulo.php');
+        exit();
+    }
+    $generoId = filter_var($generoEnviado, FILTER_VALIDATE_INT);
+    if (!$generoId || $generoId < 1) {
+        $_SESSION['error'] = 'La selección de géneros no es válida.';
+        header('Location: ../admin/editar_titulo.php');
+        exit();
+    }
+    $generoIds[$generoId] = $generoId;
+}
+$generoIds = array_values($generoIds);
 
 try {
     $stmt = $pdo->prepare('SELECT imagen FROM titulo WHERE titulo_id = :titulo_id');
@@ -49,6 +73,13 @@ try {
         $_SESSION['error'] = 'No se encontró el título seleccionado.';
         header('Location: ../admin/editar_titulo.php');
         exit();
+    }
+
+    $placeholders = implode(',', array_fill(0, count($generoIds), '?'));
+    $stmt = $pdo->prepare("SELECT genero_id FROM Genero WHERE genero_id IN ($placeholders)");
+    $stmt->execute($generoIds);
+    if (count($stmt->fetchAll(PDO::FETCH_COLUMN)) !== count($generoIds)) {
+        throw new RuntimeException('Uno o más géneros seleccionados ya no están disponibles.');
     }
 
     $imagen = basename($titulo['imagen']);
@@ -91,6 +122,7 @@ try {
         }
     }
 
+    $pdo->beginTransaction();
     $stmt = $pdo->prepare(
         'UPDATE titulo
          SET nombre_titulo = :nombre_titulo,
@@ -114,12 +146,30 @@ try {
         ':idioma' => $campos['idioma'],
         ':titulo_id' => $tituloId,
     ]);
+
+    $stmt = $pdo->prepare('DELETE FROM Titulo_Genero WHERE titulo_id = :titulo_id');
+    $stmt->execute([':titulo_id' => $tituloId]);
+
+    $stmtRelacion = $pdo->prepare('INSERT INTO Titulo_Genero (titulo_id, genero_id) VALUES (:titulo_id, :genero_id)');
+    foreach ($generoIds as $generoId) {
+        $stmtRelacion->execute([
+            ':titulo_id' => $tituloId,
+            ':genero_id' => $generoId,
+        ]);
+    }
+    $pdo->commit();
 } catch (PDOException $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     error_log('Error al editar un título: ' . $e->getMessage());
     $_SESSION['error'] = 'No se pudo guardar el título. Revisa los logs.';
     header('Location: ../admin/editar_titulo.php');
     exit();
 } catch (RuntimeException $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     $_SESSION['error'] = $e->getMessage();
     header('Location: ../admin/editar_titulo.php');
     exit();

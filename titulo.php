@@ -23,7 +23,9 @@ $stmt = $pdo->prepare("SELECT * FROM Titulo_Staff WHERE titulo_id = :titulo_id")
 $stmt->execute([':titulo_id' => $tituloId]);
 $staff = $stmt->fetchAll();
 
-$stmt = $pdo->prepare("SELECT * FROM Titulo_Genero WHERE titulo_id = :titulo_id");
+$stmt = $pdo->prepare("SELECT nombre_genero FROM Titulo_Genero TG
+    INNER JOIN Genero G ON TG.genero_id = G.genero_id
+    WHERE TG.titulo_id = :titulo_id");
 $stmt->execute([':titulo_id' => $tituloId]);
 $generos = $stmt->fetchAll();
 
