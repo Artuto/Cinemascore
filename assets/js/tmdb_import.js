@@ -155,11 +155,20 @@ if (tmdbModal && tmdbOpenButton && tmdbCloseButton && tmdbSearchForm && tmdbMedi
     const generosTmdb = new Set((pelicula.genres || []).map(normalizarTexto));
     document.querySelectorAll('input[name="genero_ids[]"]').forEach(checkbox => {
       const nombre = checkbox.closest('label')?.querySelector('span')?.textContent || '';
-      checkbox.checked = generosTmdb.has(normalizarTexto(nombre));
-      checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+      actualizarCheckbox(checkbox, generosTmdb.has(normalizarTexto(nombre)));
+      if (nombre === 'Serie de TV' && tmdbMediaType.value === 'tv') {
+        actualizarCheckbox(checkbox, true);
+      } else if (nombre === 'Película' && tmdbMediaType.value === 'movie') {
+        actualizarCheckbox(checkbox, true);
+      }
     });
 
     actualizarStaff(pelicula);
+  }
+
+  function actualizarCheckbox(checkbox, marcado) {
+      checkbox.checked = marcado;
+      checkbox.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   function actualizarStaff(pelicula) {
