@@ -6,7 +6,7 @@ session_start();
 
 $tituloId = $_GET['id'] ?? die('ID de título no proporcionado.');
 $stmt = $pdo->prepare("SELECT *,
-    (SELECT AVG(calificacion) FROM review WHERE titulo_id = T.titulo_id) AS promedio_calificacion
+    (SELECT ROUND(AVG(calificacion), 1) FROM review WHERE titulo_id = T.titulo_id) AS promedio_calificacion
     FROM titulo T WHERE titulo_id = :titulo_id"
 );
 $stmt->execute([':titulo_id' => $tituloId]);
@@ -26,10 +26,24 @@ $stmt = $pdo->prepare("SELECT nombre_genero FROM Titulo_Genero TG
 $stmt->execute([':titulo_id' => $tituloId]);
 $generos = $stmt->fetchAll();
 
-$stmt = $pdo->prepare("SELECT *, (SELECT COUNT(*) FROM Review_Likes WHERE review_id = R.review_id) AS likes
-    FROM Review R WHERE titulo_id = :titulo_id ORDER BY likes DESC");
+$stmt = $pdo->prepare("SELECT R.*, U.nombre_usuario,
+    (SELECT COUNT(*) FROM Review_Likes WHERE review_id = R.review_id) AS cant_likes
+    FROM Review R
+    INNER JOIN usuario U ON U.usuario_id = R.usuario_id
+    WHERE R.titulo_id = :titulo_id
+    ORDER BY cant_likes DESC");
 $stmt->execute([':titulo_id' => $tituloId]);
 $reviews = $stmt->fetchAll();
+
+$reviewPropia = false;
+if (isset($_SESSION['usuario_id'])) {
+    foreach ($reviews as $review) {
+        if ((int) $review['usuario_id'] === (int) $_SESSION['usuario_id']) {
+            $reviewPropia = true;
+            break;
+        }
+    }
+}
 
 if (isset($_SESSION['usuario_id'])) {
     $stmt = $pdo->prepare("SELECT 1 FROM Watchlist WHERE usuario_id = :usuario_id AND titulo_id = :titulo_id");
@@ -68,6 +82,13 @@ $csrf_token = generar_csrf_token_interno();
 <body class="min-h-screen flex flex-col">
     <?php include 'partes/navegacion.php' ?>
     <main class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <?php if (isset($_SESSION['exito'])): ?>
+            <p role="status" class="mb-6 flex items-start gap-3 rounded-lg border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-300">
+                <i class="fa-solid fa-circle-check mt-0.5"></i>
+                <span><?= htmlspecialchars($_SESSION['exito']) ?></span>
+            </p>
+            <?php unset($_SESSION['exito']); ?>
+        <?php endif; ?>
         <section>
             <div class="w-full bg-gray-800 rounded-t-2xl overflow-hidden relative banner-aspect">
                 <img src="assets/img/titulos/banner/<?= $titulo['imagen'] ?>" alt="Banner de <?= htmlspecialchars($titulo['nombre_titulo']) ?>" class="w-full h-full object-cover opacity-60">
@@ -85,9 +106,9 @@ $csrf_token = generar_csrf_token_interno();
                         </div>
                         <?php if (isset($_SESSION['usuario_id'])): ?>
                         <a href="escribir_review.php?titulo_id=<?= $titulo['titulo_id'] ?>" class="text-white no-underline">
-                                <button class="bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2 px-6 rounded-lg">
-                                    <i class="fa-solid fa-pen"></i> Escribir Reseña
-                                </button>
+                            <button class="bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2 px-6 rounded-lg">
+                            <i class="fa-solid fa-pen"></i> <?= $reviewPropia ? 'Editar Reseña' : 'Escribir Reseña' ?>
+                            </button>
                         </a>
                         <button id="watchlist-btn" class="text-gray-400 hover:text-white text-xl" title="Añadir a Watchlist">
                             <i class="<?= $watchlistStatus ? 'fa-solid' : 'fa-regular' ?> fa-bookmark"></i>
@@ -126,19 +147,17 @@ $csrf_token = generar_csrf_token_interno();
                             <p class="text-sm text-gray-400">No hay reseñas aún.</p>
                         <?php else: ?>
                             <?php foreach ($reviews as $review): ?>
-                                <a href="review.php?id=<?= $review['review_id'] ?>" class="group block">
-                                    <article class="rounded-xl border border-gray-700 bg-gray-800 p-6">
-                                        <div class="mb-4 flex items-start justify-between">
-                                            <div>
-                                                <h3 class="font-bold"><?= htmlspecialchars($review['nombre_usuario']) ?></h3>
-                                                <div class="text-xs text-yellow-400"><?= estrellas($review['calificacion']) ?></div>
-                                            </div>
-                                            <span class="text-xs text-gray-500">Hace <?= htmlspecialchars($review['fecha_calificacion']) ?></span>
-                                        </div>
-                                        <p class="mb-4 text-sm leading-relaxed text-gray-300"><?= htmlspecialchars($review['texto_review']) ?></p>
-                                        <div class="text-sm text-gray-400">♥ <?= htmlspecialchars($review['cant_likes']) ?></div>
-                                    </article>
-                                </a>
+                            <article class="rounded-xl border border-gray-700 bg-gray-800 p-6">
+                                <div class="mb-4 flex items-start justify-between">
+                                    <div>
+                                        <h3 class="font-bold"><?= htmlspecialchars($review['nombre_usuario']) ?></h3>
+                                        <div class="text-xs text-yellow-400"><?= estrellas($review['calificacion']) ?></div>
+                                    </div>
+                                    <span class="text-xs text-gray-500">Hace <?= htmlspecialchars($review['fecha_calificacion']) ?></span>
+                                </div>
+                                <p class="italic mb-4 text-sm leading-relaxed text-gray-300"><?= htmlspecialchars($review['texto_review']) ?></p>
+                                <div class="text-sm text-gray-400"><i style="padding-right: 5px;" class="text-red-400 fa-solid fa-heart"></i> <?= htmlspecialchars($review['cant_likes']) ?></div>
+                            </article>
                             <?php endforeach; ?>
                         <?php endif; ?>
                     </div>

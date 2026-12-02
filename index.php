@@ -4,23 +4,17 @@ include 'logica/database.php';
 
 session_start();
 
-$lanzamientosRecientes = $pdo->query(
-        <<<END
-        SELECT *, (SELECT AVG(calificacion) FROM review WHERE titulo_id = titulo_id) AS promedio_calificacion
-        FROM titulo ORDER BY fecha_lanzamiento DESC LIMIT 5
-        END
-    )->fetchAll();
+$lanzamientosRecientes = $pdo->query("SELECT *, (SELECT ROUND(AVG(calificacion), 1)
+    FROM review WHERE titulo_id = titulo_id) AS promedio_calificacion
+    FROM titulo ORDER BY fecha_lanzamiento DESC LIMIT 5")->fetchAll();
 
-$reviewsPopulares = $pdo->query(
-        <<<END
-        SELECT R.*, T.nombre_titulo, U.nombre_usuario,
+$reviewsPopulares = $pdo->query("SELECT R.*, T.nombre_titulo, U.nombre_usuario,
         (SELECT COUNT(*) FROM review_likes WHERE review_id = R.review_id) AS cant_likes
         FROM review R
         INNER JOIN titulo T ON R.titulo_id = T.titulo_id
-        INNER JOIN review_likes RL ON R.review_id = RL.review_id
         INNER JOIN usuario U ON R.usuario_id = U.usuario_id
-        ORDER BY cant_likes ASC LIMIT 5
-        END
+        LEFT JOIN review_likes RL ON R.review_id = RL.review_id
+        ORDER BY cant_likes ASC LIMIT 4"
     )->fetchAll();
 ?>
 
@@ -82,7 +76,7 @@ $reviewsPopulares = $pdo->query(
                             </div><span class="text-yellow-400"><?= estrellas($review['calificacion']); ?></span>
                         </div>
                         <p class="text-gray-300 text-sm italic mb-4"><?= htmlspecialchars($review['texto_review']); ?></p>
-                        <div class="text-gray-400 text-xs">♥ <?= $review['cant_likes'] ?> Likes</div>
+                        <div class="text-gray-400 text-xs"><i style="padding-right: 5px;" class="text-red-400 fa-solid fa-heart"></i> <?= $review['cant_likes'] ?> Likes</div>
                     </article>
                 </a>
                 <?php endforeach; ?>
