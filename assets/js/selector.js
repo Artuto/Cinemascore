@@ -12,6 +12,7 @@ filas.forEach(fila => {
 
 estadoBoton('boton-editar', false);
 estadoBoton('boton-eliminar', false);
+estadoBoton('boton-agregar', true);
 
 function seleccionarFila(fila) {
   const datos = JSON.parse(fila.dataset.datos);
@@ -20,6 +21,7 @@ function seleccionarFila(fila) {
     fila.classList.remove('seleccionado');
     estadoBoton('boton-editar', false);
     estadoBoton('boton-eliminar', false);
+    estadoBoton('boton-agregar', true);
 
     for (const [key] of Object.entries(datos)) {
       const input = document.getElementById(key);
@@ -43,6 +45,7 @@ function seleccionarFila(fila) {
 
   estadoBoton('boton-editar', true);
   estadoBoton('boton-eliminar', true);
+  estadoBoton('boton-agregar', false);
 }
 
 function estadoBoton(id, activo) {
