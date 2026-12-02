@@ -12,13 +12,12 @@
                 <?php if (isset($_SESSION['rol']) && $_SESSION['rol'] === 'ADMIN'): ?>
                 <a href="<?= $rutaBase ?>/admin/index.php" class="px-3 py-2 rounded-md text-sm font-medium text-gray-300 hover:bg-gray-700 hover:text-white">Panel de Administración</a>
                 <?php endif; ?>
-                <a href="<?= $rutaBase ?>/perfil.php?usuario_id=<?= (int) $_SESSION['usuario_id'] ?>" class="px-3 py-2 rounded-md text-sm font-medium text-gray-300 hover:bg-gray-700 hover:text-white">Mi Perfil</a>
+                <a href="<?= $rutaBase ?>/perfil.php" class="px-3 py-2 rounded-md text-sm font-medium text-gray-300 hover:bg-gray-700 hover:text-white">Mi Perfil</a>
                 <a href="<?= $rutaBase ?>/login.php?cerrar" class="px-3 py-2 rounded-md text-sm font-medium text-gray-300 hover:bg-gray-700 hover:text-white">Cerrar Sesión</a>
             <?php else: ?>
                 <a href="<?= $rutaBase ?>/registro.php" class="px-3 py-2 rounded-md text-sm font-medium text-gray-300 hover:bg-gray-700 hover:text-white">Registrarse</a>
                 <a href="<?= $rutaBase ?>/login.php" class="px-3 py-2 rounded-md text-sm font-medium text-gray-300 hover:bg-gray-700 hover:text-white">Iniciar Sesión</a>
             <?php endif; ?>
-                </div>
                 <button type="button" id="abrir-busqueda" class="rounded-md px-3 py-2 text-gray-300 transition hover:bg-gray-700 hover:text-white focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="Buscar títulos">
                     <i class="fa-solid fa-magnifying-glass"></i>
                 </button>

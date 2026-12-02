@@ -47,11 +47,11 @@ function estrellas($calif) {
     $estrellas = '';
     for ($i = 1; $i <= 5; $i++) {
         if ($calif >= $i) {
-            $estrellas .= '★';
+            $estrellas .= '<i class="fa-solid fa-star"></i>';
         } elseif ($calif >= $i - 0.5) {
-            $estrellas .= '☆';
+            $estrellas .= '<i class="fa-solid fa-star-half-stroke"></i>';
         } else {
-            $estrellas .= '☆';
+            $estrellas .= '<i class="fa-regular fa-star"></i>';
         }
     }
     return $estrellas;
@@ -83,4 +83,8 @@ function actores_principales($staff) {
     }
 
     return implode(', ', $actores);
+}
+
+function color_usuario($nombreUsuario) {
+    return substr(md5(strtolower(trim($nombreUsuario))), 0, 6);
 }
