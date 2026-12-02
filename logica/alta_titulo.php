@@ -27,7 +27,7 @@ $idioma = $datos['idioma'] ?? '';
 if (empty($csrf_token) || !validar_csrf_token($csrf_token)) {
     $_SESSION['error'] = 'Acceso inválido.';
     error_log('CSRF Inválido. Recibido: ' . $csrf_token . ' Esperado: ' . $_SESSION['_csrf_token']);
-    header('Location: ../registro.php');
+    header('Location: ../admin/alta_titulo.php');
     exit();
 }
 
@@ -35,7 +35,7 @@ if (empty($nombre_titulo) || empty($sinopsis) || empty($productora) || empty($di
         empty($fecha_lanzamiento) || empty($duracion) || empty($pais) || empty($idioma) ||
         !isset($_FILES['poster']) || !isset($_FILES['banner'])) {
     $_SESSION['error'] = 'Todos los campos son obligatorios.';
-    header('Location: /admin/alta_titulo.php');
+    header('Location: ../admin/alta_titulo.php');
     exit();
 }
 
