@@ -156,9 +156,10 @@ if (tmdbModal && tmdbOpenButton && tmdbCloseButton && tmdbSearchForm && tmdbMedi
     document.querySelectorAll('input[name="genero_ids[]"]').forEach(checkbox => {
       const nombre = checkbox.closest('label')?.querySelector('span')?.textContent || '';
       actualizarCheckbox(checkbox, generosTmdb.has(normalizarTexto(nombre)));
-      if (nombre === 'Serie de TV' && tmdbMediaType.value === 'tv') {
+      const nombreNormalizado = normalizarTexto(nombre);
+      if (nombreNormalizado === 'serie de tv' && tmdbMediaType.value === 'tv') {
         actualizarCheckbox(checkbox, true);
-      } else if (nombre === 'Película' && tmdbMediaType.value === 'movie') {
+      } else if (nombreNormalizado === 'pelicula' && tmdbMediaType.value === 'movie') {
         actualizarCheckbox(checkbox, true);
       }
     });
