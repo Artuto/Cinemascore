@@ -5,12 +5,9 @@ include 'logica/database.php';
 session_start();
 
 $tituloId = $_GET['id'] ?? die('ID de título no proporcionado.');
-$stmt = $pdo->prepare(
-    <<<END
-    SELECT *,
+$stmt = $pdo->prepare("SELECT *,
     (SELECT AVG(calificacion) FROM review WHERE titulo_id = T.titulo_id) AS promedio_calificacion
-    FROM titulo T WHERE titulo_id = :titulo_id
-    END
+    FROM titulo T WHERE titulo_id = :titulo_id"
 );
 $stmt->execute([':titulo_id' => $tituloId]);
 $titulo = $stmt->fetch();
@@ -19,7 +16,7 @@ if (!$titulo) {
     die('Título no encontrado.');
 }
 
-$stmt = $pdo->prepare("SELECT * FROM Titulo_Staff WHERE titulo_id = :titulo_id");
+$stmt = $pdo->prepare("SELECT rol, persona FROM Titulo_Staff WHERE titulo_id = :titulo_id ORDER BY rol, persona");
 $stmt->execute([':titulo_id' => $tituloId]);
 $staff = $stmt->fetchAll();
 
@@ -85,35 +82,62 @@ $reviews = $stmt->fetchAll();
                 </div>
             </div>
             <div class="border-t border-gray-800 pt-8">
-                <h2 class="text-2xl font-bold mb-6">Reseñas de Usuarios</h2>
-                <div class="space-y-6">
-                    <?php if (empty($reviews)): ?>
-                    <p class="text-gray-400 text-sm">No hay reseñas aún.</p>
-                    <?php else: ?>
-                    <?php foreach ($reviews as $review): ?>
-                    <a href="review.php?id=<?= $review['review_id'] ?>" class="group">
-                        <article class="bg-gray-800 p-6 rounded-xl border border-gray-700">
-                            <div class="flex justify-between items-start mb-4">
-                                <div class="flex items-center gap-3">
-                                    <div>
-                                        <h3 class="font-bold"><?= htmlspecialchars($review['nombre_usuario']) ?></h3>
-                                        <div class="text-yellow-400 text-xs"><?= estrellas($review['calificacion']) ?></div>
-                                    </div>
-                                </div><span class="text-xs text-gray-500">Hace <?= $review['fecha_calificacion'] ?></span>
-                            </div>
-                            <p class="text-gray-300 text-sm mb-4 leading-relaxed"><?= htmlspecialchars($review['texto_review']) ?></p>
-                            <div class="text-gray-400 text-sm">♥ <?= $review['cant_likes'] ?></div>
-                        </article>
-                    </a>
-                    <?php endforeach; ?>
-                    <?php endif; ?>
+                <div role="tablist" aria-label="Reseñas y créditos" class="mb-6 flex gap-6 border-b border-gray-700">
+                    <button type="button" id="tab-resenas" role="tab" aria-controls="panel-resenas" aria-selected="true" tabindex="0" data-tab="resenas" class="border-b-2 border-blue-500 px-1 pb-3 text-sm font-semibold text-blue-400">
+                        Reseñas (<?= count($reviews) ?>)
+                    </button>
+                    <button type="button" id="tab-creditos" role="tab" aria-controls="panel-creditos" aria-selected="false" tabindex="-1" data-tab="creditos" class="border-b-2 border-transparent px-1 pb-3 text-sm font-semibold text-gray-400 transition hover:text-white">
+                        Créditos (<?= count($staff) ?>)
+                    </button>
                 </div>
+
+                <section id="panel-resenas" role="tabpanel" aria-labelledby="tab-resenas" data-tab-panel="resenas">
+                    <h2 class="mb-6 text-2xl font-bold">Reseñas de Usuarios</h2>
+                    <div class="space-y-6">
+                        <?php if (empty($reviews)): ?>
+                            <p class="text-sm text-gray-400">No hay reseñas aún.</p>
+                        <?php else: ?>
+                            <?php foreach ($reviews as $review): ?>
+                                <a href="review.php?id=<?= $review['review_id'] ?>" class="group block">
+                                    <article class="rounded-xl border border-gray-700 bg-gray-800 p-6">
+                                        <div class="mb-4 flex items-start justify-between">
+                                            <div>
+                                                <h3 class="font-bold"><?= htmlspecialchars($review['nombre_usuario']) ?></h3>
+                                                <div class="text-xs text-yellow-400"><?= estrellas($review['calificacion']) ?></div>
+                                            </div>
+                                            <span class="text-xs text-gray-500">Hace <?= htmlspecialchars($review['fecha_calificacion']) ?></span>
+                                        </div>
+                                        <p class="mb-4 text-sm leading-relaxed text-gray-300"><?= htmlspecialchars($review['texto_review']) ?></p>
+                                        <div class="text-sm text-gray-400">♥ <?= htmlspecialchars($review['cant_likes']) ?></div>
+                                    </article>
+                                </a>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+                </section>
+
+                <section id="panel-creditos" role="tabpanel" aria-labelledby="tab-creditos" data-tab-panel="creditos" hidden>
+                    <h2 class="mb-6 text-2xl font-bold">Créditos</h2>
+                    <?php if (empty($staff)): ?>
+                        <p class="text-sm text-gray-400">No hay créditos registrados para este título.</p>
+                    <?php else: ?>
+                        <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            <?php foreach ($staff as $miembro): ?>
+                                <li class="rounded-xl border border-gray-700 bg-gray-800 p-4">
+                                    <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-blue-400"><?= htmlspecialchars($miembro['rol']) ?></span>
+                                    <span class="text-sm text-gray-200"><?= htmlspecialchars($miembro['persona']) ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </section>
             </div>
         </section>
     </main>
     <footer class="bg-gray-900 border-t border-gray-800 py-8 text-center text-gray-500 text-sm">
         <p>&copy; 2026 CinemaScore - Proyecto Fundamentos de Desarrollo Web.</p>
     </footer>
+    <script src="assets/js/tabs.js?v=<?= time() ?>"></script>
 </body>
 
 </html>
