@@ -44,7 +44,7 @@ try {
     $stmt->execute([':titulo_id' => $tituloId]);
 } catch (PDOException $e) {
     error_log('Error al eliminar un título: ' . $e->getMessage());
-    $_SESSION['error'] = 'No se pudo eliminar el título. Puede tener información relacionada.';
+    $_SESSION['error'] = 'No se pudo eliminar el título. Revisa los logs.';
     header('Location: ../admin/editar_titulo.php');
     exit();
 }
