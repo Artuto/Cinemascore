@@ -6,15 +6,15 @@ session_start();
 
 $lanzamientosRecientes = $pdo->query("SELECT *,
     (SELECT ROUND(AVG(calificacion), 1) FROM review WHERE titulo_id = T.titulo_id) AS promedio_calificacion
-    FROM titulo T ORDER BY fecha_lanzamiento DESC LIMIT 5")->fetchAll();
+    FROM titulo T ORDER BY fecha_lanzamiento DESC")->fetchAll();
 
-$reviewsPopulares = $pdo->query("SELECT R.*, T.nombre_titulo, U.nombre_usuario,
+$reviewsPopulares = $pdo->query("SELECT DISTINCT R.*, T.nombre_titulo, U.nombre_usuario,
         (SELECT COUNT(*) FROM review_likes WHERE review_id = R.review_id) AS cant_likes
         FROM review R
         INNER JOIN titulo T ON R.titulo_id = T.titulo_id
         INNER JOIN usuario U ON R.usuario_id = U.usuario_id
         LEFT JOIN review_likes RL ON R.review_id = RL.review_id
-        ORDER BY cant_likes ASC LIMIT 4"
+        ORDER BY cant_likes DESC LIMIT 4"
     )->fetchAll();
 ?>
 

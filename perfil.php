@@ -76,7 +76,8 @@ $watchlist = $stmt->fetchAll();
                 <img src="https://placehold.co/120x120/<?= color_usuario($usuario['nombre_usuario']) ?>/ffffff?text=<?= strtoupper(substr($usuario['nombre_usuario'], 0, 1)) ?>" alt="Avatar" class="w-24 h-24 md:w-32 md:h-32 rounded-full border-4 border-gray-900">
                 <div class="text-center md:text-left flex-1">
                     <h1 class="text-3xl font-bold text-white"><?= $usuario['nombre_usuario'] ?></h1>
-                    <p class="text-gray-400 text-sm mb-4">Miembro desde <?= date('F Y', strtotime($usuario['fecha_registro'])) ?></p>
+                    <p class="text-gray-400 text-sm mb-4">Miembro desde <?= date('F Y', strtotime($usuario['fecha_registro'])) ?><?= isset($usuario['ubicacion']) ? ' | ' . $usuario['ubicacion'] : '' ?></p>
+                    <p class="text-gray-400 text-sm mb-4"><?= htmlspecialchars($usuario['biografia']) ?></p>
                     <div class="flex justify-center md:justify-start gap-6 text-center">
                         <div><span class="block text-2xl font-bold"><?= count($reviews) ?></span><span class="text-xs text-gray-400 uppercase">Reseñas</span></div>
                         <div><span class="block text-2xl font-bold"><?= count($watchlist) ?></span><span class="text-xs text-gray-400 uppercase">Watchlist</span></div>
