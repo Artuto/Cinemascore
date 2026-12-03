@@ -4,9 +4,9 @@ include 'logica/database.php';
 
 session_start();
 
-$lanzamientosRecientes = $pdo->query("SELECT *, (SELECT ROUND(AVG(calificacion), 1)
-    FROM review WHERE titulo_id = titulo_id) AS promedio_calificacion
-    FROM titulo ORDER BY fecha_lanzamiento DESC LIMIT 5")->fetchAll();
+$lanzamientosRecientes = $pdo->query("SELECT *,
+    (SELECT ROUND(AVG(calificacion), 1) FROM review WHERE titulo_id = T.titulo_id) AS promedio_calificacion
+    FROM titulo T ORDER BY fecha_lanzamiento DESC LIMIT 5")->fetchAll();
 
 $reviewsPopulares = $pdo->query("SELECT R.*, T.nombre_titulo, U.nombre_usuario,
         (SELECT COUNT(*) FROM review_likes WHERE review_id = R.review_id) AS cant_likes
