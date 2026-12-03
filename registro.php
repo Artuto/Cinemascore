@@ -59,7 +59,7 @@ $csrf_token = generar_csrf_token();
                 </div>
                 <button type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-4 rounded-lg">Registrarse</button>
             </form>
-            <p class="mt-6 text-center text-sm text-gray-400">¿Ya tienes una cuenta? <a href="iniciar_sesion.php" class="text-blue-400 hover:underline">Iniciar sesión</a></p>
+            <p class="mt-6 text-center text-sm text-gray-400">¿Ya tienes una cuenta? <a href="login.php" class="text-blue-400 hover:underline">Iniciar sesión</a></p>
         </section>
     </main>
     <footer class="bg-gray-900 border-t border-gray-800 py-8 text-center text-gray-500 text-sm">
